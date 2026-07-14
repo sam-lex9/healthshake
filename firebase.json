@@ -1,0 +1,148 @@
+import React, { useState } from 'react';
+import {
+  LayoutAnimation,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  UIManager,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, font, radius, spacing } from '../theme';
+import { ScreenHeader, SectionLabel } from '../components/ui';
+import { RootScreenProps } from '../navigation/types';
+
+if (
+  Platform.OS === 'android' &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+const FAQ = [
+  {
+    q: 'How do I post a help request?',
+    a: 'Tap the + button at the bottom, fill in what you need, pick a category and urgency, then tap Post Request.',
+  },
+  {
+    q: 'How are members verified?',
+    a: 'Members complete phone verification and can upload a government ID and selfie for a verified badge.',
+  },
+  {
+    q: 'When do I pay?',
+    a: 'Payments are released after the task is marked complete. In-app wallet payments arrive in Phase 2.',
+  },
+  {
+    q: 'Is my information safe?',
+    a: 'Your number is masked in chat and we never share personal details without your consent.',
+  },
+];
+
+const CONTACTS = [
+  { icon: 'chatbubble-ellipses' as const, label: 'Live chat', sub: 'Avg. reply in 5 min' },
+  { icon: 'mail' as const, label: 'Email us', sub: 'support@helpbridge.app' },
+  { icon: 'call' as const, label: 'Call support', sub: '+91 1800 123 456' },
+];
+
+export default function HelpSupportScreen({ navigation }: RootScreenProps<'HelpSupport'>) {
+  const [open, setOpen] = useState<number | null>(0);
+
+  const toggle = (i: number) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen(open === i ? null : i);
+  };
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <ScreenHeader title="Help & Support" onBack={() => navigation.goBack()} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <SectionLabel text="Contact us" />
+        <View style={styles.contacts}>
+          {CONTACTS.map((c, i) => (
+            <TouchableOpacity
+              key={c.label}
+              style={[styles.contact, i === CONTACTS.length - 1 && { borderBottomWidth: 0 }]}
+              activeOpacity={0.7}
+            >
+              <View style={styles.contactIcon}>
+                <Ionicons name={c.icon} size={18} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.contactLabel}>{c.label}</Text>
+                <Text style={styles.contactSub}>{c.sub}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <SectionLabel text="Frequently asked" style={{ marginTop: spacing.xl }} />
+        <View style={styles.faq}>
+          {FAQ.map((item, i) => (
+            <View key={i} style={[styles.faqItem, i === FAQ.length - 1 && { borderBottomWidth: 0 }]}>
+              <TouchableOpacity style={styles.faqQRow} onPress={() => toggle(i)} activeOpacity={0.7}>
+                <Text style={styles.faqQ}>{item.q}</Text>
+                <Ionicons
+                  name={open === i ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={colors.muted}
+                />
+              </TouchableOpacity>
+              {open === i && <Text style={styles.faqA}>{item.a}</Text>}
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.screen },
+  content: { padding: spacing.lg, paddingBottom: 40 },
+  contacts: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  contact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.md,
+    gap: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  contactIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contactLabel: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  contactSub: { fontSize: font.small, color: colors.muted, marginTop: 1 },
+  faq: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  faqItem: { borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: spacing.lg },
+  faqQRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    gap: spacing.md,
+  },
+  faqQ: { flex: 1, fontSize: font.body, fontWeight: '700', color: colors.text },
+  faqA: { fontSize: font.small, color: colors.subtext, lineHeight: 21, paddingBottom: spacing.md },
+});

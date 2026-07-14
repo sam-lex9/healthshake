@@ -1,0 +1,91 @@
+import React, { useState } from 'react';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors, font, radius, spacing } from '../theme';
+import { ScreenHeader, EmptyState } from '../components/ui';
+import { RequestCard } from '../components/RequestCard';
+import { useApp } from '../data/store';
+import { RootScreenProps } from '../navigation/types';
+
+const TABS = ['Active', 'Done'] as const;
+const DONE_STATUSES = ['Done', 'Completed'];
+
+export default function MyRequestsScreen({ navigation }: RootScreenProps<'MyRequests'>) {
+  const { myRequests } = useApp();
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Active');
+
+  const data = myRequests
+    .filter((r) => (tab === 'Done' ? DONE_STATUSES.includes(r.status as string) : !DONE_STATUSES.includes(r.status as string)))
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <ScreenHeader title="My Posts" onBack={() => navigation.goBack()} />
+      <View style={styles.segment}>
+        {TABS.map((t) => (
+          <TouchableOpacity
+            key={t}
+            style={[styles.segBtn, tab === t && styles.segBtnActive]}
+            onPress={() => setTab(t)}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.segText, tab === t && styles.segTextActive]}>{t}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <FlatList
+        data={data}
+        keyExtractor={(r) => r.id}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => (
+          <RequestCard
+            request={item}
+            onPress={() =>
+              item.status === 'Active'
+                ? navigation.navigate('RequestDetail', { id: item.id })
+                : navigation.navigate('ActiveRequest', { requestId: item.id })
+            }
+          />
+        )}
+        ListEmptyComponent={
+          <EmptyState
+            icon="document-text-outline"
+            title={tab === 'Active' ? 'No active posts' : 'No completed posts'}
+            subtitle={
+              tab === 'Active'
+                ? 'Tap the + button to post your first request.'
+                : 'Completed posts will show up here.'
+            }
+          />
+        }
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.screen },
+  segment: {
+    flexDirection: 'row',
+    backgroundColor: colors.screen,
+    margin: spacing.lg,
+    marginBottom: 0,
+    padding: 4,
+    borderRadius: radius.md,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  segBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segBtnActive: { backgroundColor: colors.primary },
+  segText: { fontSize: font.small, fontWeight: '700', color: colors.subtext },
+  segTextActive: { color: colors.white },
+  list: { padding: spacing.lg, paddingBottom: 40, flexGrow: 1 },
+});

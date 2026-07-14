@@ -1,0 +1,228 @@
+import React from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, font, radius, spacing } from '../theme';
+import { Avatar, Button } from '../components/ui';
+import { useApp } from '../data/store';
+import { RequestStatus } from '../types';
+import { RootScreenProps } from '../navigation/types';
+
+const STEPS: RequestStatus[] = ['Ongoing', 'Ongoing', 'Done'];
+
+export default function ActiveRequestScreen({
+  navigation,
+  route,
+}: RootScreenProps<'ActiveRequest'>) {
+  const { getRequest, updateStatus } = useApp();
+  const request = getRequest(route.params.requestId);
+  if (!request) return null;
+
+  const helper =
+    request.offers.find((o) => o.helper.id === request.acceptedHelperId)?.helper ??
+    request.offers[0]?.helper;
+
+  const currentIndex = 0;
+
+  const advance = () => {
+    updateStatus(request.id, 'Done');
+  };
+
+  const isCompleted = request.status === 'Done' || request.status === 'Completed';
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12}>
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Request in Progress</Text>
+        <View style={{ width: 26 }} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {helper && (
+          <View style={styles.helperCard}>
+            <Avatar name={helper.name} size={48} />
+            <View style={{ flex: 1, marginLeft: spacing.md }}>
+              <View style={styles.helperTop}>
+                <Text style={styles.helperName}>{helper.name}</Text>
+                <View style={styles.ratingRow}>
+                  <Ionicons name="star" size={13} color={colors.star} />
+                  <Text style={styles.rating}>{helper.rating}</Text>
+                </View>
+              </View>
+              <Text style={styles.helperRole}>Accepted member</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Status tracker */}
+        <View style={styles.tracker}>
+          {STEPS.map((step, i) => {
+            const done = i <= currentIndex;
+            const isLast = i === STEPS.length - 1;
+            return (
+              <View key={step} style={styles.step}>
+                <View style={styles.stepCol}>
+                  <View style={[styles.circle, done && styles.circleDone]}>
+                    {done ? (
+                      <Ionicons name="checkmark" size={14} color={colors.white} />
+                    ) : (
+                      <View style={styles.dotInner} />
+                    )}
+                  </View>
+                  {!isLast && (
+                    <View
+                      style={[styles.connector, i < currentIndex && styles.connectorDone]}
+                    />
+                  )}
+                </View>
+                <Text style={[styles.stepLabel, done && styles.stepLabelDone]}>
+                  {step}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.divider} />
+
+        <Text style={styles.sectionLabel}>Request</Text>
+        <Text style={styles.reqTitle}>{request.title}</Text>
+        <View style={styles.reqMeta}>
+          <Ionicons name="location-outline" size={14} color={colors.muted} />
+          <Text style={styles.reqMetaText}>
+            {request.area ? `${request.area}, ` : ''}
+            {request.city}
+          </Text>
+          {request.budget != null && (
+            <Text style={styles.reqBudget}>₹{request.budget}</Text>
+          )}
+        </View>
+
+        <View style={styles.statusBanner}>
+          <Ionicons
+            name={isCompleted ? 'checkmark-done-circle' : 'navigate'}
+            size={20}
+            color={colors.primary}
+          />
+          <Text style={styles.statusBannerText}>
+            {isCompleted
+              ? 'All done. Thank you!'
+              : 'Arrangement confirmed. In progress.'}
+          </Text>
+        </View>
+
+        <Button
+          title="Call"
+          variant="outline"
+          icon="call"
+          onPress={() => {}}
+          style={{ marginTop: spacing.lg }}
+        />
+        <Button
+          title="Open Chat"
+          variant="ghost"
+          icon="chatbubble-ellipses-outline"
+          onPress={() => navigation.navigate('Chat', { requestId: request.id })}
+          style={{ marginTop: spacing.sm }}
+        />
+      </ScrollView>
+
+      <View style={styles.footer}>
+        {isCompleted ? (
+          <Button
+            title={request.rating ? 'Done' : 'Rate this member'}
+            icon={request.rating ? undefined : 'star'}
+            onPress={() =>
+              request.rating
+                ? navigation.navigate('Main')
+                : navigation.navigate('Rate', { requestId: request.id })
+            }
+          />
+        ) : (
+          <Button
+            title="Mark as Done"
+            onPress={advance}
+          />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.white },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
+  content: { padding: spacing.lg, paddingBottom: 30 },
+  helperCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.screen,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+  },
+  helperTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  helperName: { fontSize: font.body, fontWeight: '800', color: colors.text },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  rating: { fontSize: font.small, fontWeight: '700', color: colors.text },
+  helperRole: { fontSize: font.small, color: colors.muted, marginTop: 2 },
+  tracker: { marginTop: spacing.xl, paddingHorizontal: spacing.sm },
+  step: { flexDirection: 'row', alignItems: 'flex-start' },
+  stepCol: { alignItems: 'center', width: 28 },
+  circle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  circleDone: { backgroundColor: colors.primary, borderColor: colors.primary },
+  dotInner: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },
+  connector: { width: 2, height: 36, backgroundColor: colors.border, marginVertical: 2 },
+  connectorDone: { backgroundColor: colors.primary },
+  stepLabel: {
+    fontSize: font.body,
+    color: colors.muted,
+    fontWeight: '600',
+    marginLeft: spacing.md,
+    marginTop: 2,
+  },
+  stepLabelDone: { color: colors.text, fontWeight: '800' },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.lg },
+  sectionLabel: {
+    fontSize: font.tiny,
+    color: colors.muted,
+    textTransform: 'uppercase',
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  reqTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text, marginTop: 6 },
+  reqMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+  reqMetaText: { fontSize: font.small, color: colors.subtext, flex: 1 },
+  reqBudget: { fontSize: font.body, fontWeight: '800', color: colors.text },
+  statusBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginTop: spacing.lg,
+  },
+  statusBannerText: { flex: 1, fontSize: font.small, color: colors.primaryDark, fontWeight: '600' },
+  footer: { padding: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
+});

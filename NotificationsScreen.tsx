@@ -1,0 +1,26 @@
+// Cities available for selection. Odisha first (the app's home region), then
+// major metros. Detected cities not in this list are still accepted.
+export const CITIES: string[] = [
+  'Bhubaneswar',
+  'Cuttack',
+  'Puri',
+  'Rourkela',
+  'Berhampur',
+  'Sambalpur',
+  'Balasore',
+  'Bhadrak',
+  'Bargarh',
+  'Jeypore',
+  'Angul',
+  'Jharsuguda',
+  'Bangalore',
+  'Mumbai',
+  'Delhi',
+  'Hyderabad',
+  'Chennai',
+  'Kolkata',
+  'Pune',
+  'Ahmedabad',
+  'Jaipur',
+  'Lucknow',
+];

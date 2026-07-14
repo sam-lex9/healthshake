@@ -1,0 +1,145 @@
+import React, { useRef, useState } from 'react';
+import {
+  FlatList,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, font, radius, spacing } from '../theme';
+import { Button } from '../components/ui';
+import { RootScreenProps } from '../navigation/types';
+
+const SLIDES = [
+  {
+    icon: 'heart-circle' as const,
+    title: 'Need help for\nyour loved ones?',
+    body: 'Post your request and get help from trusted people in their city.',
+  },
+  {
+    icon: 'location' as const,
+    title: 'Find trusted\npeople nearby',
+    body: 'Connect with verified and helpful people around you.',
+  },
+  {
+    icon: 'shield-checkmark' as const,
+    title: 'Post request.\nGet help. Stay connected.',
+    body: 'We make it easy to get things done through real people.',
+  },
+];
+
+export default function OnboardingScreen({
+  navigation,
+}: RootScreenProps<'Onboarding'>) {
+  const { width } = useWindowDimensions();
+  const [index, setIndex] = useState(0);
+  const listRef = useRef<FlatList>(null);
+  const isLast = index === SLIDES.length - 1;
+
+  const next = () => {
+    if (isLast) {
+      if (navigation.canGoBack()) navigation.goBack();
+      else navigation.navigate('Login');
+    } else {
+      listRef.current?.scrollToIndex({ index: index + 1 });
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <View style={styles.counterRow}>
+        <View />
+        <Text style={styles.counter}>
+          {index + 1}/{SLIDES.length}
+        </Text>
+      </View>
+      <FlatList
+        ref={listRef}
+        data={SLIDES}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(_, i) => String(i)}
+        onMomentumScrollEnd={(e) =>
+          setIndex(Math.round(e.nativeEvent.contentOffset.x / width))
+        }
+        renderItem={({ item }) => (
+          <View style={[styles.slide, { width }]}>
+            <View style={styles.illus}>
+              <Ionicons name={item.icon} size={120} color={colors.primary} />
+            </View>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.body}>{item.body}</Text>
+          </View>
+        )}
+      />
+      <View style={styles.footer}>
+        <View style={styles.dots}>
+          {SLIDES.map((_, i) => (
+            <View
+              key={i}
+              style={[styles.dot, i === index && styles.dotActive]}
+            />
+          ))}
+        </View>
+        <Button
+          title={isLast ? 'Get Started' : 'Next'}
+          onPress={next}
+          style={{ minWidth: 130 }}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.white },
+  counterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+  },
+  counter: { color: colors.muted, fontWeight: '700' },
+  slide: { alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: 40 },
+  illus: {
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xxl,
+  },
+  title: {
+    fontSize: font.h2,
+    fontWeight: '800',
+    color: colors.text,
+    textAlign: 'center',
+    lineHeight: 30,
+  },
+  body: {
+    fontSize: font.body,
+    color: colors.subtext,
+    textAlign: 'center',
+    marginTop: spacing.md,
+    lineHeight: 22,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.lg,
+  },
+  dots: { flexDirection: 'row', gap: 6 },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.border,
+  },
+  dotActive: { backgroundColor: colors.primary, width: 22 },
+});

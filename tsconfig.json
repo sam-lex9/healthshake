@@ -1,0 +1,78 @@
+export type Urgency = 'Normal' | 'Urgent' | 'Emergency';
+export type RequestStatus = 'Open' | 'In Progress' | 'Accepted' | 'On the way' | 'Completed';
+export type Category = string;
+
+export interface Person {
+  id: string;
+  name: string;
+  rating: number;
+  reviews: number;
+  verified: boolean;
+}
+
+export interface Offer {
+  id: string;
+  requestId: string;
+  helper: Person;
+  message: string;
+  price?: number;
+  createdAt: number;
+}
+
+export interface Message {
+  id: string;
+  senderId: string;
+  to?: string;
+  text?: string;
+  image?: boolean;
+  createdAt: number;
+}
+
+export interface HelpRequest {
+  id: string;
+  title: string;
+  description: string;
+  category: Category;
+  city: string;
+  area?: string;
+  budget?: number;
+  urgency: Urgency;
+  ownerId: string;
+  ownerName: string;
+  status: RequestStatus;
+  createdAt: number;
+  capacity?: number;
+  acceptedHelperIds?: string[];
+  acceptedHelperId?: string;
+  offers: Offer[];
+  messages: Message[];
+  rating?: number;
+  review?: string;
+  flagCount?: number;
+  flagged?: boolean;
+  hidden?: boolean;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email?: string;
+  phone: string;
+  city: string;
+  rating: number;
+  reviews: number;
+  phoneVerified: boolean;
+  emailVerified: boolean;
+  role?: 'user' | 'helper' | 'admin';
+  blocked?: boolean;
+  pushToken?: string;
+}
+
+export const STATUSES: RequestStatus[] = ['Open', 'In Progress', 'Accepted', 'On the way', 'Completed'];
+export const URGENCIES: Urgency[] = ['Normal', 'Urgent', 'Emergency'];
+export const CATEGORIES: Category[] = [
+  'Errands', 'Groceries', 'Food & Tiffin', 'Medicine & Health', 'Travel & Rides',
+  'Home Services', 'Repairs', 'Cleaning', 'Movers & Packers', 'Tutoring & Classes',
+  'Events & Parties', 'Pet Care', 'Childcare', 'Elderly Care', 'Beauty & Salon',
+  'Fitness', 'Tech Help', 'Photography', 'Documents', 'Shopping', 'Volunteer', 'Other',
+];

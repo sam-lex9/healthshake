@@ -1,0 +1,94 @@
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, font, radius, spacing } from '../theme';
+import { ScreenHeader, SectionLabel } from '../components/ui';
+import { RequestCard } from '../components/RequestCard';
+import { useApp } from '../data/store';
+import { RootScreenProps } from '../navigation/types';
+
+export default function HelperDashboardScreen({
+  navigation,
+}: RootScreenProps<'HelperDashboard'>) {
+  const { requests, user } = useApp();
+  const [available, setAvailable] = useState(true);
+
+  // Open requests posted by others = jobs this helper can pick up.
+  const available_requests = requests
+    .filter((r) => r.ownerId !== (user?.id ?? 'me') && (r.status === 'Active' || r.status === 'Open'))
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <ScreenHeader title="Activity & Earnings" onBack={() => navigation.goBack()} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.earnCard}>
+          <Text style={styles.earnLabel}>Total earnings</Text>
+          <Text style={styles.earn}>₹4,820</Text>
+          <View style={styles.availRow}>
+            <View style={[styles.dot, { backgroundColor: available ? colors.splashAccent : '#5B7682' }]} />
+            <Text style={styles.availText}>{available ? 'Available for work' : 'Not available'}</Text>
+            <Switch
+              value={available}
+              onValueChange={setAvailable}
+              trackColor={{ true: colors.splashAccent, false: '#2E4A57' }}
+              thumbColor={colors.white}
+            />
+          </View>
+        </View>
+
+        <View style={styles.stats}>
+          {[
+            { icon: 'checkmark-done' as const, value: '32', label: 'Completed' },
+            { icon: 'star' as const, value: '4.8', label: 'Rating' },
+            { icon: 'time' as const, value: '12m', label: 'Avg. response' },
+          ].map((s) => (
+            <View key={s.label} style={styles.statCard}>
+              <Ionicons name={s.icon} size={18} color={colors.primary} />
+              <Text style={styles.statValue}>{s.value}</Text>
+              <Text style={styles.statLabel}>{s.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        <SectionLabel text={`Open posts nearby (${available_requests.length})`} style={{ marginTop: spacing.xl }} />
+        {available_requests.map((r) => (
+          <RequestCard
+            key={r.id}
+            request={r}
+            onPress={() => navigation.navigate('RequestDetail', { id: r.id })}
+          />
+        ))}
+        {available_requests.length === 0 && (
+          <Text style={styles.none}>No open requests near you right now.</Text>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.screen },
+  content: { padding: spacing.lg, paddingBottom: 40 },
+  earnCard: { backgroundColor: colors.splash, borderRadius: radius.xl, padding: spacing.xl },
+  earnLabel: { color: '#9DB4BE', fontSize: font.small, fontWeight: '600' },
+  earn: { color: colors.white, fontSize: 38, fontWeight: '800', marginTop: 6 },
+  availRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.lg },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  availText: { flex: 1, color: colors.white, fontSize: font.small, fontWeight: '600' },
+  stats: { flexDirection: 'row', gap: 10, marginTop: spacing.md },
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statValue: { fontSize: font.h3, fontWeight: '800', color: colors.text },
+  statLabel: { fontSize: font.tiny, color: colors.muted },
+  none: { color: colors.muted, fontSize: font.small, textAlign: 'center', paddingVertical: spacing.xl },
+});

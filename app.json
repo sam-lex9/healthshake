@@ -1,0 +1,163 @@
+import React, { useMemo } from 'react';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, font, spacing } from '../theme';
+import { Avatar } from '../components/ui';
+import { useApp } from '../data/store';
+import { clockTime } from '../utils';
+import { HelpRequest } from '../types';
+
+interface Thread {
+  key: string;
+  requestId: string;
+  otherId: string;
+  otherName: string;
+  title: string;
+  lastText: string;
+  lastTime: number;
+}
+
+function lastBetween(r: HelpRequest, me: string, other: string) {
+  const msgs = r.messages.filter((m) => {
+    if (m.to) {
+      return (
+        (m.senderId === me && m.to === other) ||
+        (m.senderId === other && m.to === me)
+      );
+    }
+    return m.senderId === me || m.senderId === other;
+  });
+  return msgs[msgs.length - 1];
+}
+
+export default function ChatsListScreen({ navigation }: any) {
+  const { requests, user } = useApp();
+  const me = user?.id ?? '';
+
+  const threads = useMemo<Thread[]>(() => {
+    const out: Thread[] = [];
+    requests.forEach((r) => {
+      if (r.ownerId === me) {
+        // owner ↔ each responder
+        const others = new Map<string, string>();
+        r.offers.forEach((o) => {
+          if (o.helper.id !== me) others.set(o.helper.id, o.helper.name);
+        });
+        r.messages.forEach((m) => {
+          if (m.senderId !== me) {
+            const nm = r.offers.find((o) => o.helper.id === m.senderId)?.helper.name;
+            others.set(m.senderId, nm ?? 'Member');
+          }
+        });
+        others.forEach((name, id) => {
+          const last = lastBetween(r, me, id);
+          out.push({
+            key: r.id + id,
+            requestId: r.id,
+            otherId: id,
+            otherName: name,
+            title: r.title,
+            lastText: last ? (last.type === 'image' ? '📷 Photo' : last.type === 'file' ? `📎 ${last.fileName ?? 'File'}` : last.type === 'contact' ? '📞 Contact shared' : last.deleted ? 'Message deleted' : last.text ?? '') : 'New response',
+            lastTime: last?.createdAt ?? r.createdAt,
+          });
+        });
+      } else {
+        const iResponded =
+          r.offers.some((o) => o.helper.id === me) ||
+          r.messages.some((m) => m.senderId === me || m.to === me);
+        if (iResponded) {
+          const last = lastBetween(r, me, r.ownerId);
+          out.push({
+            key: r.id + r.ownerId,
+            requestId: r.id,
+            otherId: r.ownerId,
+            otherName: r.ownerName,
+            title: r.title,
+            lastText: last ? (last.type === 'image' ? '📷 Photo' : last.type === 'file' ? `📎 ${last.fileName ?? 'File'}` : last.type === 'contact' ? '📞 Contact shared' : last.deleted ? 'Message deleted' : last.text ?? '') : 'Say hello',
+            lastTime: last?.createdAt ?? r.createdAt,
+          });
+        }
+      }
+    });
+    return out.sort((a, b) => b.lastTime - a.lastTime);
+  }, [requests, me]);
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Messages</Text>
+      </View>
+      <FlatList
+        data={threads}
+        keyExtractor={(t) => t.key}
+        contentContainerStyle={{ paddingBottom: 110 }}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="chatbubbles-outline" size={32} color={colors.primary} />
+            </View>
+            <Text style={styles.emptyText}>No conversations yet</Text>
+            <Text style={styles.emptyHint}>
+              Respond to a post or wait for replies to start chatting.
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <TouchableOpacity
+            style={styles.row}
+            activeOpacity={0.7}
+            onPress={() =>
+              navigation.navigate('Chat', {
+                requestId: item.requestId,
+                withId: item.otherId,
+                withName: item.otherName,
+              })
+            }
+          >
+            <Avatar name={item.otherName} size={52} />
+            <View style={{ flex: 1, marginLeft: spacing.md }}>
+              <View style={styles.rowTop}>
+                <Text style={styles.name} numberOfLines={1}>{item.otherName}</Text>
+                <Text style={styles.time}>{clockTime(item.lastTime)}</Text>
+              </View>
+              <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
+              <Text style={styles.preview} numberOfLines={1}>{item.lastText}</Text>
+            </View>
+          </TouchableOpacity>
+        )}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.white },
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerTitle: { fontSize: font.h2, fontWeight: '800', color: colors.text },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  name: { flex: 1, fontSize: font.body, fontWeight: '800', color: colors.text },
+  time: { fontSize: font.tiny, color: colors.muted },
+  title: { fontSize: font.tiny, color: colors.primary, fontWeight: '700', marginTop: 1 },
+  preview: { fontSize: font.small, color: colors.muted, marginTop: 1 },
+  empty: { alignItems: 'center', paddingTop: 90, gap: 8, paddingHorizontal: spacing.xl },
+  emptyIcon: {
+    width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primarySoft,
+    alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm,
+  },
+  emptyText: { color: colors.text, fontSize: font.h3, fontWeight: '800' },
+  emptyHint: { color: colors.muted, fontSize: font.small, textAlign: 'center' },
+});

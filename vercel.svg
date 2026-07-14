@@ -1,0 +1,187 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import { db } from './firebase';
+import { HelpRequest, RequestStatus, User } from './types';
+
+const CONNECT_TIMEOUT_MSG =
+  "Database '(default)' not found or unreachable. Enable Cloud Firestore in the gpsrunningblr project to go live.";
+
+/** Live subscription to all requests (newest first). */
+export function useRequests() {
+  const [requests, setRequests] = useState<HelpRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Firestore emits "database not found" as a retryable warning rather than
+    // firing onSnapshot's error callback, so guard with a connection timeout.
+    const timer = setTimeout(() => {
+      setError((prev) => prev ?? CONNECT_TIMEOUT_MSG);
+      setLoading(false);
+    }, 7000);
+    const q = query(collection(db, 'requests'), orderBy('createdAt', 'desc'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        clearTimeout(timer);
+        setRequests(snap.docs.map((d) => d.data() as HelpRequest));
+        setError(null);
+        setLoading(false);
+      },
+      (e) => {
+        clearTimeout(timer);
+        setError(e.message);
+        setLoading(false);
+      }
+    );
+    return () => {
+      clearTimeout(timer);
+      unsub();
+    };
+  }, []);
+
+  return { requests, loading, error };
+}
+
+/** Live subscription to all users. */
+export function useUsers() {
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setError((prev) => prev ?? CONNECT_TIMEOUT_MSG);
+      setLoading(false);
+    }, 7000);
+    const unsub = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        clearTimeout(timer);
+        setUsers(snap.docs.map((d) => d.data() as User));
+        setError(null);
+        setLoading(false);
+      },
+      (e) => {
+        clearTimeout(timer);
+        setError(e.message);
+        setLoading(false);
+      }
+    );
+    return () => {
+      clearTimeout(timer);
+      unsub();
+    };
+  }, []);
+
+  return { users, loading, error };
+}
+
+// ---- Mutations ----
+
+export const setRequestStatus = (id: string, status: RequestStatus) =>
+  updateDoc(doc(db, 'requests', id), { status });
+
+export const deleteRequest = (id: string) => deleteDoc(doc(db, 'requests', id));
+
+/** Hide a flagged post from all community feeds. */
+export const hidePost = (id: string) =>
+  updateDoc(doc(db, 'requests', id), { hidden: true });
+
+/** Restore a hidden post back to the feed. */
+export const restorePost = (id: string) =>
+  updateDoc(doc(db, 'requests', id), { hidden: false });
+
+/** Clear the flag on a post (admin reviewed and found it acceptable). */
+export const clearFlag = (id: string) =>
+  updateDoc(doc(db, 'requests', id), { flagged: false, flagCount: 0 });
+
+export const setUserField = (id: string, patch: Partial<User>) =>
+  updateDoc(doc(db, 'users', id), patch);
+
+export const deleteUser = (id: string) => deleteDoc(doc(db, 'users', id));
+
+// ---- Seeding / danger zone ----
+
+export async function seedDemoData() {
+  const now = Date.now();
+  const m = (mins: number) => now - mins * 60000;
+  const helpers = [
+    { id: 'h1', name: 'Rakesh Kumar', rating: 4.8, reviews: 56, verified: true },
+    { id: 'h2', name: 'Subhasis Das', rating: 4.6, reviews: 31, verified: true },
+    { id: 'h3', name: 'Priyanka S.', rating: 4.9, reviews: 74, verified: true },
+  ];
+  const users: User[] = [
+    { id: 'me', name: 'Amit Kumar', phone: '+91 98765 43210', city: 'Bhubaneswar', rating: 4.7, reviews: 23, phoneVerified: true, emailVerified: true, role: 'user' },
+    { id: 'h1', name: 'Rakesh Kumar', phone: '+91 90000 11111', city: 'Bhubaneswar', rating: 4.8, reviews: 56, phoneVerified: true, emailVerified: false, role: 'helper' },
+    { id: 'h2', name: 'Subhasis Das', phone: '+91 90000 22222', city: 'Bhubaneswar', rating: 4.6, reviews: 31, phoneVerified: true, emailVerified: false, role: 'helper' },
+    { id: 'h3', name: 'Priyanka S.', phone: '+91 90000 33333', city: 'Cuttack', rating: 4.9, reviews: 74, phoneVerified: true, emailVerified: true, role: 'helper' },
+    { id: 'u2', name: 'Sunita R.', phone: '+91 90000 44444', city: 'Bhubaneswar', rating: 4.3, reviews: 9, phoneVerified: false, emailVerified: false, role: 'user' },
+  ];
+  const requests: HelpRequest[] = [
+    {
+      id: 'r1', title: 'Need medicine for my mother',
+      description: 'Need to buy medicine from Apollo pharmacy, Rasulgarh and deliver to my mother.',
+      category: 'Medicine', city: 'Bhubaneswar', area: 'Rasulgarh', budget: 200, urgency: 'Urgent',
+      ownerId: 'me', ownerName: 'Amit Kumar', status: 'Open', createdAt: m(30),
+      offers: [
+        { id: 'o1', requestId: 'r1', helper: helpers[0], message: 'I can help you. I am near Apollo pharmacy.', price: 200, createdAt: m(2) },
+        { id: 'o2', requestId: 'r1', helper: helpers[1], message: 'I can buy and deliver.', price: 220, createdAt: m(5) },
+        { id: 'o3', requestId: 'r1', helper: helpers[2], message: 'I stay nearby. I can help.', price: 180, createdAt: m(8) },
+      ],
+      messages: [
+        { id: 'm1', senderId: 'h1', text: 'Hello, can you help with this request?', createdAt: m(7) },
+        { id: 'm2', senderId: 'me', text: 'Yes, please share the list.', createdAt: m(6) },
+      ],
+    },
+    {
+      id: 'r2', title: 'Grocery for my grandparents',
+      description: 'Need someone to buy groceries and deliver to Patia.',
+      category: 'Grocery', city: 'Bhubaneswar', area: 'Patia', budget: 150, urgency: 'Normal',
+      ownerId: 'me', ownerName: 'Amit Kumar', status: 'Accepted', createdAt: m(60), acceptedHelperId: 'h2',
+      offers: [{ id: 'o4', requestId: 'r2', helper: helpers[1], message: 'On it.', price: 150, createdAt: m(40) }],
+      messages: [],
+    },
+    {
+      id: 'r3', title: 'Need help at the hospital',
+      description: 'Need someone to take my father to hospital for checkup at Khandagiri.',
+      category: 'Elderly Care', city: 'Bhubaneswar', area: 'Khandagiri', budget: 300, urgency: 'Urgent',
+      ownerId: 'u2', ownerName: 'Sunita R.', status: 'Completed', createdAt: m(600), acceptedHelperId: 'h3',
+      rating: 5, review: 'Very kind and punctual.',
+      offers: [{ id: 'o5', requestId: 'r3', helper: helpers[2], message: 'I can accompany him.', price: 300, createdAt: m(560) }],
+      messages: [],
+    },
+    {
+      id: 'r4', title: 'Pick up documents from office',
+      description: 'Collect printed documents from a print shop in Saheed Nagar and drop at my home.',
+      category: 'Documents', city: 'Bhubaneswar', area: 'Saheed Nagar', budget: 120, urgency: 'Normal',
+      ownerId: 'u2', ownerName: 'Sunita R.', status: 'Open', createdAt: m(180),
+      offers: [], messages: [],
+    },
+  ];
+
+  const batch = writeBatch(db);
+  users.forEach((u) => batch.set(doc(db, 'users', u.id), u));
+  requests.forEach((r) => batch.set(doc(db, 'requests', r.id), r));
+  await batch.commit();
+}
+
+export async function clearCollection(name: 'requests' | 'users') {
+  const { getDocs } = await import('firebase/firestore');
+  const snap = await getDocs(collection(db, name));
+  const batch = writeBatch(db);
+  snap.docs.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+}

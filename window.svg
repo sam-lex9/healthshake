@@ -1,0 +1,19 @@
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getFirestore } from 'firebase/firestore';
+
+// Same Firebase project as the HelpBridge mobile app so the admin dashboard
+// reads/writes the exact same data. Web API keys are safe to ship client-side.
+export const firebaseConfig = {
+  apiKey: 'AIzaSyAFBv_5AiC1iKjiTbze7leuE00V3NEDSvs',
+  authDomain: 'gpsrunningblr.firebaseapp.com',
+  projectId: 'gpsrunningblr',
+  storageBucket: 'gpsrunningblr.firebasestorage.app',
+  messagingSenderId: '784309492181',
+  appId: '1:784309492181:web:a6b077c478ea0b833b055c',
+  measurementId: 'G-5HJB6Q6BYQ',
+};
+
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+
+export const db = getFirestore(app);
+export default app;

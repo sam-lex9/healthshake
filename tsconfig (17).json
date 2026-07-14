@@ -1,0 +1,344 @@
+import React from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, font, radius, spacing } from '../theme';
+import { Avatar } from '../components/ui';
+import { useApp } from '../data/store';
+
+const REQUIRED_FIELDS = ['name', 'phone number', 'city'] as const;
+
+export default function ProfileScreen({ navigation }: any) {
+  const { user, myRequests, myHelps, logout, profileComplete, missingProfileFields } = useApp();
+
+  const completedCount = REQUIRED_FIELDS.length - missingProfileFields.length;
+  const completedFraction = completedCount / REQUIRED_FIELDS.length;
+
+  const Row = ({
+    icon,
+    label,
+    value,
+    danger,
+    last,
+    onPress,
+  }: {
+    icon: keyof typeof Ionicons.glyphMap;
+    label: string;
+    value?: string;
+    danger?: boolean;
+    last?: boolean;
+    onPress?: () => void;
+  }) => (
+    <TouchableOpacity
+      style={[styles.row, last && { borderBottomWidth: 0 }]}
+      activeOpacity={0.7}
+      onPress={onPress}
+    >
+      <View style={[styles.rowIcon, danger && { backgroundColor: colors.urgentSoft }]}>
+        <Ionicons name={icon} size={18} color={danger ? colors.urgent : colors.primary} />
+      </View>
+      <Text style={[styles.rowLabel, danger && { color: colors.urgent }]}>{label}</Text>
+      {value ? <Text style={styles.rowValue}>{value}</Text> : null}
+      {!danger && <Ionicons name="chevron-forward" size={16} color={colors.muted} />}
+    </TouchableOpacity>
+  );
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>My Profile</Text>
+        <TouchableOpacity
+          style={styles.editBtn}
+          hitSlop={10}
+          onPress={() => navigation.navigate('EditProfile')}
+        >
+          <Ionicons name="create-outline" size={22} color={colors.primary} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Profile card */}
+        <View style={styles.profileCard}>
+          <Avatar name={user?.name || 'You'} size={72} />
+          <Text style={styles.name}>{user?.name || 'Add your name'}</Text>
+          {user?.phone ? (
+            <Text style={styles.phone}>{user.phone}</Text>
+          ) : (
+            <Text style={[styles.phone, { color: colors.urgent }]}>No phone number</Text>
+          )}
+          {user?.city ? (
+            <View style={styles.cityRow}>
+              <Ionicons name="location" size={13} color={colors.primary} />
+              <Text style={styles.cityText}>{user.city}</Text>
+            </View>
+          ) : (
+            <View style={styles.cityRow}>
+              <Ionicons name="location-outline" size={13} color={colors.urgent} />
+              <Text style={[styles.cityText, { color: colors.urgent }]}>No city set</Text>
+            </View>
+          )}
+          <View style={styles.verifyRow}>
+            {user?.emailVerified && (
+              <View style={styles.verifyBadge}>
+                <Ionicons name="mail" size={11} color={colors.primary} />
+                <Text style={styles.verifyText}>Email verified</Text>
+              </View>
+            )}
+            {user?.phoneVerified && (
+              <View style={styles.verifyBadge}>
+                <Ionicons name="shield-checkmark" size={11} color={colors.primary} />
+                <Text style={styles.verifyText}>Phone verified</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* Profile completion card */}
+        {!profileComplete && (
+          <TouchableOpacity
+            style={styles.completionCard}
+            activeOpacity={0.9}
+            onPress={() => navigation.navigate('EditProfile')}
+          >
+            <View style={styles.completionTop}>
+              <View>
+                <Text style={styles.completionTitle}>Complete your profile</Text>
+                <Text style={styles.completionSub}>
+                  Required to post and respond in the community
+                </Text>
+              </View>
+              <Text style={styles.completionFraction}>
+                {completedCount}/{REQUIRED_FIELDS.length}
+              </Text>
+            </View>
+
+            {/* Progress bar */}
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${completedFraction * 100}%` as any }]} />
+            </View>
+
+            {/* Checklist */}
+            <View style={styles.checklist}>
+              {REQUIRED_FIELDS.map((field) => {
+                const done = !missingProfileFields.includes(field);
+                return (
+                  <View key={field} style={styles.checkRow}>
+                    <Ionicons
+                      name={done ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={16}
+                      color={done ? colors.primary : colors.muted}
+                    />
+                    <Text style={[styles.checkLabel, done && styles.checkLabelDone]}>
+                      {field.charAt(0).toUpperCase() + field.slice(1)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            <View style={styles.completionCta}>
+              <Text style={styles.completionCtaText}>Complete now</Text>
+              <Ionicons name="arrow-forward" size={14} color={colors.white} />
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* Stats */}
+        <View style={styles.stats}>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{myRequests.length}</Text>
+            <Text style={styles.statLabel}>Posts</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{myHelps.length}</Text>
+            <Text style={styles.statLabel}>Responses</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>
+              {user?.rating ? user.rating.toFixed(1) : '—'}
+            </Text>
+            <Text style={styles.statLabel}>Rating</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue}>{user?.reviews ?? 0}</Text>
+            <Text style={styles.statLabel}>Reviews</Text>
+          </View>
+        </View>
+
+        {/* My Activity */}
+        <Text style={styles.section}>My Activity</Text>
+        <View style={styles.group}>
+          <Row
+            icon="document-text-outline"
+            label="My Posts"
+            value={`${myRequests.length}`}
+            onPress={() => navigation.navigate('MyRequests')}
+          />
+          <Row
+            icon="chatbubbles-outline"
+            label="My Responses"
+            value={`${myHelps.length}`}
+            last
+            onPress={() => navigation.navigate('MyHelps')}
+          />
+        </View>
+
+        {/* Account */}
+        <Text style={styles.section}>Account</Text>
+        <View style={styles.group}>
+          <Row
+            icon="shield-checkmark-outline"
+            label="Get Verified"
+            last
+            onPress={() => navigation.navigate('Verification')}
+          />
+        </View>
+
+        {/* Other */}
+        <Text style={styles.section}>Other</Text>
+        <View style={styles.group}>
+          <Row
+            icon="settings-outline"
+            label="Settings"
+            onPress={() => navigation.navigate('Settings')}
+          />
+          <Row
+            icon="help-circle-outline"
+            label="Help & Support"
+            onPress={() => navigation.navigate('HelpSupport')}
+          />
+          <Row
+            icon="log-out-outline"
+            label="Logout"
+            danger
+            last
+            onPress={logout}
+          />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.screen },
+  header: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
+  editBtn: { position: 'absolute', right: spacing.lg, top: spacing.md },
+  content: { paddingBottom: 100 },
+
+  profileCard: {
+    alignItems: 'center',
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.white,
+  },
+  name: { fontSize: font.h3, fontWeight: '800', color: colors.text, marginTop: spacing.md },
+  phone: { fontSize: font.small, color: colors.subtext, marginTop: 2 },
+  cityRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  cityText: { fontSize: font.small, color: colors.primary, fontWeight: '600' },
+  verifyRow: { flexDirection: 'row', gap: 10, marginTop: spacing.md },
+  verifyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  verifyText: { fontSize: font.tiny, color: colors.primaryDark, fontWeight: '700' },
+
+  completionCard: {
+    backgroundColor: colors.splash,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+  },
+  completionTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: spacing.md },
+  completionTitle: { color: colors.white, fontSize: font.body, fontWeight: '800' },
+  completionSub: { color: 'rgba(255,255,255,0.7)', fontSize: font.tiny, marginTop: 2 },
+  completionFraction: { color: colors.white, fontSize: font.h2, fontWeight: '800' },
+  progressTrack: { height: 5, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 3, marginBottom: spacing.md },
+  progressFill: { height: 5, backgroundColor: colors.splashAccent, borderRadius: 3 },
+  checklist: { gap: 8, marginBottom: spacing.md },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  checkLabel: { fontSize: font.small, color: 'rgba(255,255,255,0.6)', fontWeight: '600' },
+  checkLabelDone: { color: colors.white },
+  completionCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.splashAccent,
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    marginTop: 4,
+  },
+  completionCtaText: { color: colors.white, fontWeight: '800', fontSize: font.small },
+
+  stats: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statValue: { fontSize: font.h3, fontWeight: '800', color: colors.text },
+  statLabel: { fontSize: font.tiny, color: colors.muted, marginTop: 2 },
+
+  section: {
+    fontSize: font.tiny,
+    fontWeight: '800',
+    color: colors.muted,
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+    marginHorizontal: spacing.lg,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  group: {
+    backgroundColor: colors.white,
+    marginHorizontal: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowLabel: { flex: 1, fontSize: font.body, color: colors.text, fontWeight: '600' },
+  rowValue: { fontSize: font.small, color: colors.muted, marginRight: 4 },
+});

@@ -1,0 +1,13 @@
+import type { NextConfig } from "next";
+import path from "path";
+
+const nextConfig: NextConfig = {
+  // This admin app lives inside the HelpBridge repo (which has its own lockfile
+  // for the Expo app). Pin the Turbopack root to this folder to avoid the
+  // "multiple lockfiles" workspace-root warning.
+  turbopack: {
+    root: path.join(__dirname),
+  },
+};
+
+export default nextConfig;

@@ -1,0 +1,264 @@
+import React, { useState } from 'react';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, font, radius, spacing } from '../theme';
+import { Button } from '../components/ui';
+import { useApp } from '../data/store';
+import { RootScreenProps } from '../navigation/types';
+
+export default function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
+  const { login, register } = useApp();
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const isSignup = mode === 'signup';
+  const emailValid = /\S+@\S+\.\S+/.test(email);
+  const valid =
+    emailValid && password.length >= 6 && (!isSignup || name.trim().length >= 2);
+
+  const submit = async () => {
+    if (!valid || loading) return;
+    setLoading(true);
+    setError(null);
+    const res = isSignup
+      ? await register(name, email, password)
+      : await login(email, password);
+    setLoading(false);
+    if (!res.ok) setError(res.error ?? 'Something went wrong.');
+    // On success the navigator swaps to the app automatically (auth state).
+  };
+
+  const switchMode = () => {
+    setMode(isSignup ? 'login' : 'signup');
+    setError(null);
+  };
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.logoWrap}>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </View>
+
+          <Text style={styles.title}>
+            {isSignup ? 'Create your account' : 'Welcome Back! 👋'}
+          </Text>
+          <Text style={styles.subtitle}>
+            {isSignup
+              ? 'Join HelpBridge to get help nearby.'
+              : 'Log in to continue with HelpBridge.'}
+          </Text>
+
+          {isSignup && (
+            <View style={styles.inputRow}>
+              <Ionicons name="person-outline" size={18} color={colors.muted} />
+              <TextInput
+                style={styles.input}
+                placeholder="Full name"
+                placeholderTextColor={colors.muted}
+                value={name}
+                onChangeText={setName}
+                autoCapitalize="words"
+              />
+            </View>
+          )}
+
+          <View style={styles.inputRow}>
+            <Ionicons name="mail-outline" size={18} color={colors.muted} />
+            <TextInput
+              style={styles.input}
+              placeholder="Email address"
+              placeholderTextColor={colors.muted}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+
+          <View style={styles.inputRow}>
+            <Ionicons name="lock-closed-outline" size={18} color={colors.muted} />
+            <TextInput
+              style={styles.input}
+              placeholder="Password"
+              placeholderTextColor={colors.muted}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPw}
+            />
+            <TouchableOpacity onPress={() => setShowPw((s) => !s)} hitSlop={10}>
+              <Ionicons
+                name={showPw ? 'eye-off-outline' : 'eye-outline'}
+                size={18}
+                color={colors.muted}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {error && (
+            <View style={styles.errorBox}>
+              <Ionicons name="alert-circle" size={16} color={colors.urgent} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          <Button
+            title={isSignup ? 'Create Account' : 'Log In'}
+            disabled={!valid}
+            loading={loading}
+            onPress={submit}
+            testID="auth-submit"
+            style={{ marginTop: spacing.lg }}
+          />
+
+          <View style={styles.switchRow}>
+            <Text style={styles.switchText}>
+              {isSignup ? 'Already have an account?' : "Don't have an account?"}
+            </Text>
+            <TouchableOpacity onPress={switchMode} hitSlop={8}>
+              <Text style={styles.switchLink}>
+                {isSignup ? 'Log in' : 'Sign up'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <TouchableOpacity
+            style={styles.phoneBtn}
+            onPress={() => navigation.navigate('PhoneLogin')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="phone-portrait-outline" size={20} color={colors.primary} />
+            <Text style={styles.phoneBtnText}>Continue with Mobile Number</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.howRow}
+            onPress={() => navigation.navigate('Onboarding')}
+            hitSlop={8}
+          >
+            <Ionicons name="information-circle-outline" size={16} color={colors.muted} />
+            <Text style={styles.howText}>New here? See how HelpBridge works</Text>
+          </TouchableOpacity>
+        </ScrollView>
+
+        <Text style={styles.terms}>
+          By continuing, you agree to our{' '}
+          <Text style={styles.link} onPress={() => navigation.navigate('Terms')}>Terms & Conditions</Text>
+          {' '}and{' '}
+          <Text style={styles.link} onPress={() => navigation.navigate('Privacy')}>Privacy Policy</Text>
+        </Text>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.white },
+  content: { paddingHorizontal: spacing.xl, paddingTop: 40, flexGrow: 1 },
+  logoWrap: { alignItems: 'center', marginBottom: spacing.md },
+  logo: { width: 160, height: 160 },
+  title: { fontSize: font.h1, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  subtitle: {
+    fontSize: font.body,
+    color: colors.subtext,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xl,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    height: 54,
+    marginBottom: spacing.md,
+    gap: 10,
+  },
+  input: { flex: 1, fontSize: font.body, color: colors.text },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.urgentSoft,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+  },
+  errorText: { flex: 1, color: colors.urgent, fontSize: font.small, fontWeight: '600' },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: spacing.xl,
+  },
+  switchText: { color: colors.subtext, fontSize: font.body },
+  switchLink: { color: colors.primary, fontWeight: '800', fontSize: font.body },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: spacing.xl },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { color: colors.muted, fontSize: font.small },
+  phoneBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    height: 52,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    marginTop: spacing.md,
+  },
+  phoneBtnText: { color: colors.primary, fontWeight: '700', fontSize: font.body },
+  howRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: spacing.lg,
+  },
+  howText: { color: colors.muted, fontSize: font.small, fontWeight: '600' },
+  terms: {
+    textAlign: 'center',
+    color: colors.muted,
+    fontSize: font.tiny,
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.lg,
+    lineHeight: 18,
+  },
+  link: { color: colors.primary, fontWeight: '600' },
+});
